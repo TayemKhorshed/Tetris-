@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>TETRIS</title>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Share+Tech+Mono&display=swap" rel="stylesheet"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#05060d;--panel:#0b0d1a;--border:#1a1f35;
+  --neon-c:#00f5ff;--neon-m:#ff2d78;--neon-y:#ffd600;--neon-g:#39ff14;
+  --text:#c8d6ff;--dim:#3a4460;--radius:8px;
+}
+html,body{height:100%;background:var(--bg);display:flex;align-items:center;justify-content:center;font-family:'Share Tech Mono',monospace;overflow:hidden;}
+body::before{content:'';position:fixed;inset:0;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,245,255,0.015) 2px,rgba(0,245,255,0.015) 4px);pointer-events:none;z-index:0;}
+body::after{content:'';position:fixed;inset:0;background:radial-gradient(ellipse at 20% 50%,rgba(255,45,120,0.07) 0%,transparent 50%),radial-gradient(ellipse at 80% 50%,rgba(0,245,255,0.07) 0%,transparent 50%);pointer-events:none;z-index:0;}
+.wrapper{position:relative;z-index:1;display:flex;gap:20px;align-items:flex-start;padding:20px;}
+.side{width:140px;display:flex;flex-direction:column;gap:14px;}
+.panel{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);padding:14px;position:relative;overflow:hidden;}
+.panel::before{content:'';position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,var(--neon-c),transparent);opacity:0.5;}
+.label{font-family:'Press Start 2P',monospace;font-size:7px;color:var(--dim);letter-spacing:2px;text-transform:uppercase;margin-bottom:8px;}
+.value{font-family:'Press Start 2P',monospace;font-size:13px;color:var(--neon-c);text-shadow:0 0 8px var(--neon-c);word-break:break-all;}
+.value.hi{color:var(--neon-m);text-shadow:0 0 8px var(--neon-m);}
+.value.lv{color:var(--neon-y);text-shadow:0 0 8px var(--neon-y);}
+.value.li{color:var(--neon-g);text-shadow:0 0 8px var(--neon-g);}
+#nextCanvas,#holdCanvas{display:block;margin:6px auto 0;image-rendering:pixelated;}
+.board-wrap{position:relative;display:flex;flex-direction:column;align-items:center;gap:10px;}
+.game-title{font-family:'Press Start 2P',monospace;font-size:20px;color:var(--neon-c);text-shadow:0 0 20px var(--neon-c),0 0 40px var(--neon-c);letter-spacing:8px;animation:titlePulse 3s ease-in-out infinite;}
+@keyframes titlePulse{0%,100%{text-shadow:0 0 20px var(--neon-c),0 0 40px var(--neon-c);}50%{text-shadow:0 0 30px var(--neon-c),0 0 60px var(--neon-c),0 0 100px var(--neon-c);}}
+canvas#board{display:block;border:1px solid var(--border);border-radius:4px;image-rendering:pixelated;box-shadow:0 0 0 1px rgba(0,245,255,0.1),0 0 40px rgba(0,245,255,0.06),inset 0 0 60px rgba(0,0,0,0.5);}
+.overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(5,6,13,0.92);border-radius:4px;gap:16px;z-index:10;backdrop-filter:blur(4px);}
+.overlay.hidden{display:none;}
+.overlay h2{font-family:'Press Start 2P',monospace;font-size:18px;color:var(--neon-m);text-shadow:0 0 20px var(--neon-m);text-align:center;line-height:1.6;}
+.overlay .final-score{font-family:'Press Start 2P',monospace;font-size:12px;color:var(--neon-y);text-shadow:0 0 12px var(--neon-y);}
+.btn-start{font-family:'Press Start 2P',monospace;font-size:9px;padding:12px 24px;background:transparent;color:var(--neon-c);border:2px solid var(--neon-c);border-radius:4px;cursor:pointer;letter-spacing:2px;text-transform:uppercase;transition:all 0.2s;box-shadow:0 0 12px rgba(0,245,255,0.2);}
+.btn-start:hover{background:rgba(0,245,255,0.1);box-shadow:0 0 24px rgba(0,245,255,0.4);transform:scale(1.04);}
+.controls-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;font-size:8px;color:var(--dim);font-family:'Share Tech Mono',monospace;}
+.controls-grid span{color:var(--neon-c);}
+@media(max-width:600px){.side{display:none;}.wrapper{padding:8px;gap:8px;}}
+</style>
+</head>
+<body>
+<div class="wrapper">
+  <div class="side">
+    <div class="panel"><div class="label">Score</div><div class="value" id="scoreVal">0</div></div>
+    <div class="panel"><div class="label">Hi-Score</div><div class="value hi" id="hiVal">0</div></div>
+    <div class="panel"><div class="label">Level</div><div class="value lv" id="levelVal">1</div></div>
+    <div class="panel"><div class="label">Lines</div><div class="value li" id="linesVal">0</div></div>
+  </div>
+  <div class="board-wrap">
+    <div class="game-title">TETRIS</div>
+    <div style="position:relative">
+      <canvas id="board" width="300" height="600"></canvas>
+      <div class="overlay" id="startScreen">
+        <h2>TETRIS</h2>
+        <button class="btn-start" id="startBtn">START GAME</button>
+        <div class="controls-grid">
+          <span>← →</span><span>Move</span>
+          <span>↑ / Z</span><span>Rotate</span>
+          <span>↓</span><span>Soft drop</span>
+          <span>Space</span><span>Hard drop</span>
+          <span>P</span><span>Pause</span>
+          <span>C / Shift</span><span>Hold</span>
+        </div>
+      </div>
+      <div class="overlay hidden" id="pauseScreen">
+        <h2>PAUSED</h2>
+        <button class="btn-start" id="resumeBtn">RESUME</button>
+      </div>
+      <div class="overlay hidden" id="gameOverScreen">
+        <h2>GAME<br/>OVER</h2>
+        <div class="final-score" id="finalScore"></div>
+        <button class="btn-start" id="retryBtn">PLAY AGAIN</button>
+      </div>
+    </div>
+  </div>
+  <div class="side">
+    <div class="panel"><div class="label">Next</div><canvas id="nextCanvas" width="100" height="100"></canvas></div>
+    <div class="panel"><div class="label">Hold</div><canvas id="holdCanvas" width="100" height="100"></canvas></div>
+    <div class="panel" style="font-size:8px;color:var(--dim);line-height:2.2;font-family:'Share Tech Mono',monospace;">
+      <div class="label">Controls</div>
+      <div>← → Move</div><div>↑/Z Rotate</div><div>↓ Soft drop</div>
+      <div>SPC Hard drop</div><div>P Pause</div><div>C/⇧ Hold</div>
+    </div>
+  </div>
+</div>
+<script>
+const COLS=10,ROWS=20,BLOCK=30;
+const COLORS={I:'#00f5ff',O:'#ffd600',T:'#bf00ff',S:'#39ff14',Z:'#ff2d78',J:'#4a9eff',L:'#ff8c00'};
+const PIECES={
+  I:[[0,0,0,0],[1,1,1,1],[0,0,0,0],[0,0,0,0]],
+  O:[[1,1],[1,1]],
+  T:[[0,1,0],[1,1,1],[0,0,0]],
+  S:[[0,1,1],[1,1,0],[0,0,0]],
+  Z:[[1,1,0],[0,1,1],[0,0,0]],
+  J:[[1,0,0],[1,1,1],[0,0,0]],
+  L:[[0,0,1],[1,1,1],[0,0,0]]
+};
+const PIECE_KEYS=Object.keys(PIECES);
+const SCORE_TABLE={1:100,2:300,3:500,4:800};
+const SPEEDS=[800,720,630,550,470,380,300,220,150,100,80];
+const boardCanvas=document.getElementById('board');
+const ctx=boardCanvas.getContext('2d');
+const nextCanvas=document.getElementById('nextCanvas');
+const nextCtx=nextCanvas.getContext('2d');
+const holdCanvas=document.getElementById('holdCanvas');
+const holdCtx=holdCanvas.getContext('2d');
+let board,current,next,held,score,hiScore,level,lines,gameLoop,lastTime,dropAccum,state,canHold,lockTimer;
+const lockDelay=500;
+let bag=[];
+function nextBag(){if(!bag.length)bag=[...PIECE_KEYS].sort(()=>Math.random()-0.5);return bag.shift();}
+function spawnPiece(key){
+  key=key||nextBag();
+  const shape=PIECES[key].map(r=>[...r]);
+  return{key,shape,x:Math.floor((COLS-shape[0].length)/2),y:key==='I'?-1:0};
+}
+function spawnNext(){
+  current=next;next=spawnPiece();
+  drawPreview(nextCtx,next);
+  if(!valid(current.shape,current.x,current.y)){gameOver();return;}
+  dropAccum=0;
+}
+function valid(shape,ox,oy){
+  for(let r=0;r<shape.length;r++)for(let c=0;c<shape[r].length;c++){
+    if(!shape[r][c])continue;
+    let nx=ox+c,ny=oy+r;
+    if(nx<0||nx>=COLS||ny>=ROWS)return false;
+    if(ny>=0&&board[ny][nx])return false;
+  }
+  return true;
+}
+function rotate(shape){
+  const rows=shape.length,cols=shape[0].length;
+  return Array.from({length:cols},(_,c)=>Array.from({length:rows},(_,r)=>shape[rows-1-r][c]));
+}
+const KICKS=[[0,0],[-1,0],[1,0],[0,-1],[-2,0],[2,0]];
+function tryRotate(){
+  const rot=rotate(current.shape);
+  for(const[kx,ky]of KICKS){
+    if(valid(rot,current.x+kx,current.y+ky)){current.shape=rot;current.x+=kx;current.y+=ky;lockTimer=0;return;}
+  }
+}
+function lock(){
+  for(let r=0;r<current.shape.length;r++)for(let c=0;c<current.shape[r].length;c++){
+    if(!current.shape[r][c])continue;
+    const by=current.y+r,bx=current.x+c;
+    if(by<0){gameOver();return;}
+    board[by][bx]=current.key;
+  }
+  clearLines();canHold=true;spawnNext();
+}
+function clearLines(){
+  const full=[];
+  for(let r=0;r<ROWS;r++)if(board[r].every(c=>c!==null))full.push(r);
+  if(!full.length)return;
+  full.forEach(r=>{for(let c=0;c<COLS;c++)board[r][c]='flash';});
+  drawBoard();
+  setTimeout(()=>{
+    full.forEach(r=>{board.splice(r,1);board.unshift(Array(COLS).fill(null));});
+    const pts=(SCORE_TABLE[full.length]||0)*level;
+    score+=pts;lines+=full.length;level=Math.floor(lines/10)+1;
+    if(score>hiScore){hiScore=score;localStorage.setItem('tetris_hi',hiScore);}
+    updateUI();drawBoard();
+  },120);
+}
+function ghostY(){let gy=current.y;while(valid(current.shape,current.x,gy+1))gy++;return gy;}
+function hardDrop(){const gy=ghostY();score+=(gy-current.y)*2;current.y=gy;lock();updateUI();}
+function holdPiece(){
+  if(!canHold)return;canHold=false;
+  if(held){const tmp=held;held=current.key;current=spawnPiece(tmp);}
+  else{held=current.key;spawnNext();}
+  drawPreview(holdCtx,held?spawnPiece(held):null);lockTimer=0;
+}
+function tick(ts){
+  if(state!=='playing')return;
+  gameLoop=requestAnimationFrame(tick);
+  const dt=ts-(lastTime||ts);lastTime=ts;
+  const speed=SPEEDS[Math.min(level-1,SPEEDS.length-1)];
+  dropAccum+=dt;
+  if(dropAccum>=speed){
+    dropAccum=0;
+    if(valid(current.shape,current.x,current.y+1)){current.y++;lockTimer=0;}
+    else{lockTimer+=speed;if(lockTimer>=lockDelay)lock();}
+  }
+  drawBoard();
+}
+function drawBlock(c,x,y,color,flash){
+  const px=x*BLOCK+1,py=y*BLOCK+1,s=BLOCK-2;
+  c.fillStyle=color;c.fillRect(px,py,s,s);
+  c.fillStyle='rgba(255,255,255,0.25)';c.fillRect(px,py,s,4);c.fillRect(px,py,4,s);
+  c.fillStyle='rgba(0,0,0,0.35)';c.fillRect(px,py+s-4,s,4);c.fillRect(px+s-4,py,4,s);
+  c.shadowColor=color;c.shadowBlur=flash?20:8;
+  c.strokeStyle=color;c.lineWidth=flash?2:0.5;c.strokeRect(px,py,s,s);c.shadowBlur=0;
+}
+function drawBoard(){
+  ctx.clearRect(0,0,boardCanvas.width,boardCanvas.height);
+  ctx.strokeStyle='rgba(26,31,53,0.6)';ctx.lineWidth=1;
+  for(let c=0;c<=COLS;c++){ctx.beginPath();ctx.moveTo(c*BLOCK,0);ctx.lineTo(c*BLOCK,ROWS*BLOCK);ctx.stroke();}
+  for(let r=0;r<=ROWS;r++){ctx.beginPath();ctx.moveTo(0,r*BLOCK);ctx.lineTo(COLS*BLOCK,r*BLOCK);ctx.stroke();}
+  for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++)
+    if(board[r][c])drawBlock(ctx,c,r,board[r][c]==='flash'?'#ffffff':COLORS[board[r][c]],board[r][c]==='flash');
+  if(!current)return;
+  const gy=ghostY();
+  for(let r=0;r<current.shape.length;r++)for(let c=0;c<current.shape[r].length;c++){
+    if(!current.shape[r][c])continue;
+    const gx=current.x+c,gyr=gy+r;if(gyr<0)continue;
+    ctx.save();ctx.globalAlpha=0.18;drawBlock(ctx,gx,gyr,COLORS[current.key]);ctx.restore();
+  }
+  for(let r=0;r<current.shape.length;r++)for(let c=0;c<current.shape[r].length;c++){
+    if(!current.shape[r][c])continue;
+    const bx=current.x+c,by=current.y+r;if(by<0)continue;
+    drawBlock(ctx,bx,by,COLORS[current.key]);
+  }
+}
+function drawPreview(ctx,piece){
+  ctx.clearRect(0,0,100,100);if(!piece)return;
+  const shape=piece.shape,cols=shape[0].length,rows=shape.length;
+  const bs=Math.min(Math.floor(80/Math.max(cols,rows)),22);
+  const ox=Math.floor((100-cols*bs)/2),oy=Math.floor((100-rows*bs)/2);
+  ctx.save();
+  for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){
+    if(!shape[r][c])continue;
+    const px=ox+c*bs+1,py=oy+r*bs+1,s=bs-2;
+    ctx.fillStyle=COLORS[piece.key];ctx.fillRect(px,py,s,s);
+    ctx.fillStyle='rgba(255,255,255,0.22)';ctx.fillRect(px,py,s,3);
+    ctx.shadowColor=COLORS[piece.key];ctx.shadowBlur=6;
+    ctx.strokeStyle=COLORS[piece.key];ctx.lineWidth=0.5;ctx.strokeRect(px,py,s,s);ctx.shadowBlur=0;
+  }
+  ctx.restore();
+}
+function updateUI(){
+  document.getElementById('scoreVal').textContent=score.toLocaleString();
+  document.getElementById('hiVal').textContent=hiScore.toLocaleString();
+  document.getElementById('levelVal').textContent=level;
+  document.getElementById('linesVal').textContent=lines;
+}
+function initState(){
+  board=Array.from({length:ROWS},()=>Array(COLS).fill(null));
+  score=0;level=1;lines=0;held=null;canHold=true;lockTimer=0;
+  state='playing';hiScore=parseInt(localStorage.getItem('tetris_hi')||'0');
+  updateUI();next=spawnPiece();spawnNext();drawBoard();
+  drawPreview(nextCtx,next);drawPreview(holdCtx,null);
+}
+function gameOver(){
+  state='over';cancelAnimationFrame(gameLoop);
+  if(score>hiScore){hiScore=score;localStorage.setItem('tetris_hi',hiScore);}
+  document.getElementById('finalScore').textContent='SCORE: '+score.toLocaleString();
+  show('gameOverScreen');
+}
+function startGame(){
+  hide('startScreen');hide('gameOverScreen');hide('pauseScreen');
+  cancelAnimationFrame(gameLoop);lastTime=null;bag=[];
+  initState();gameLoop=requestAnimationFrame(tick);
+}
+function togglePause(){
+  if(state==='playing'){state='paused';cancelAnimationFrame(gameLoop);show('pauseScreen');}
+  else if(state==='paused'){state='playing';lastTime=null;hide('pauseScreen');gameLoop=requestAnimationFrame(tick);}
+}
+document.addEventListener('keydown',e=>{
+  if(state!=='playing'&&!['KeyP','Escape'].includes(e.code))return;
+  switch(e.code){
+    case'ArrowLeft':e.preventDefault();if(valid(current.shape,current.x-1,current.y)){current.x--;lockTimer=0;}break;
+    case'ArrowRight':e.preventDefault();if(valid(current.shape,current.x+1,current.y)){current.x++;lockTimer=0;}break;
+    case'ArrowDown':e.preventDefault();if(valid(current.shape,current.x,current.y+1)){current.y++;score++;dropAccum=0;updateUI();}break;
+    case'ArrowUp':case'KeyZ':e.preventDefault();tryRotate();break;
+    case'Space':e.preventDefault();hardDrop();break;
+    case'KeyC':case'ShiftLeft':case'ShiftRight':e.preventDefault();holdPiece();break;
+    case'KeyP':case'Escape':e.preventDefault();if(state==='playing'||state==='paused')togglePause();break;
+  }
+  drawBoard();
+});
+function show(id){document.getElementById(id).classList.remove('hidden');}
+function hide(id){document.getElementById(id).classList.add('hidden');}
+document.getElementById('startBtn').onclick=startGame;
+document.getElementById('retryBtn').onclick=startGame;
+document.getElementById('resumeBtn').onclick=togglePause;
+board=Array.from({length:ROWS},()=>Array(COLS).fill(null));
+current=spawnPiece();drawBoard();drawPreview(nextCtx,null);drawPreview(holdCtx,null);
+</script>
+</body>
+</html>
